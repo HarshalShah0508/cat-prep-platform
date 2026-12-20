@@ -18,6 +18,14 @@ class EmailSendError(Exception):
 
 
 def _send_email(to_email: str, subject: str, html_content: str, headers: dict = None) -> None:
+    # Brevo is optional at boot, so the absence of credentials surfaces here
+    # rather than preventing the whole service from starting.
+    if not settings.email_configured:
+        raise EmailSendError(
+            "Email is not configured on this deployment: set BREVO_API_KEY and "
+            "BREVO_SENDER_EMAIL to enable OTP and reminder mail."
+        )
+
     payload = {
         "sender": {"name": settings.brevo_sender_name, "email": settings.brevo_sender_email},
         "to": [{"email": to_email}],

@@ -9,6 +9,14 @@ from app.models.user import User
 
 
 def authenticate_google_user(id_token_str: str, db: Session) -> User:
+    # Google sign-in is optional at boot; without a client id there is nothing
+    # to verify the token against, so say so instead of failing obscurely.
+    if not settings.google_sign_in_configured:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google sign-in is not configured on this deployment. Use email and password.",
+        )
+
     try:
         token_info = id_token.verify_oauth2_token(
             id_token_str, google_requests.Request(), settings.google_client_id

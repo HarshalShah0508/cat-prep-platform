@@ -1,10 +1,21 @@
+# Render blueprint for the CAT Prep API.
+#
+# The frontend is a static Vite build and belongs on Vercel with its root
+# directory set to `frontend` — deploying the repository root is what returned
+# a 404 on the old cat-prep-platform-mu.vercel.app.
+#
+# Migrations run in the build command because pre-deploy commands are a paid
+# feature. A failed migration then fails the build, which is what you want.
+
 services:
   - type: web
     name: cat-prep-platform-backend
     runtime: python
+    plan: free
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements.txt && alembic upgrade head
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
         sync: false
@@ -18,19 +29,19 @@ services:
         value: HS256
       - key: JWT_EXPIRE_MINUTES
         value: "1440"
-      - key: BREVO_API_KEY
-        sync: false
-      - key: BREVO_SENDER_EMAIL
-        sync: false
-      - key: BREVO_SENDER_NAME
-        value: "CAT Prep Platform"
-      - key: GOOGLE_CLIENT_ID
-        sync: false
       - key: BACKEND_URL
         sync: false
-      - key: LANGFUSE_PUBLIC_KEY
-        sync: false
-      - key: LANGFUSE_SECRET_KEY
-        sync: false
-      - key: LANGFUSE_HOST
-        value: "https://cloud.langfuse.com"
+
+      # Optional from here down. These used to be required at import time,
+      # which meant the service would not boot without a Brevo account and a
+      # Google OAuth client — even though nothing a demo visitor does touches
+      # either. They are now checked where they are used:
+      #
+      #   BREVO_API_KEY + BREVO_SENDER_EMAIL  → OTP and reminder email
+      #   GOOGLE_CLIENT_ID                    → Google sign-in
+      #   LANGFUSE_*                          → LLM tracing
+      #
+      # Leave them unset and the service runs; those three features report
+      # themselves unconfigured instead. Add them later without a code change.
+      - key: BREVO_SENDER_NAME
+        value: "CAT Prep Platform"
