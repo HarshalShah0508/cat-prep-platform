@@ -26,6 +26,7 @@ from app.services.brevo_email_service import (
     send_verification_otp_email,
 )
 from app.services.google_oauth_service import authenticate_google_user
+from app.core.config import settings
 from app.utils.jwt_handler import create_access_token, verify_unsubscribe_token
 from app.utils.otp import OTP_EXPIRY_MINUTES, generate_otp
 from app.utils.security import hash_password, verify_password
@@ -82,7 +83,17 @@ def signup(request: Request, payload: SignupRequest, db: Session = Depends(get_d
 
 @router.post("/dev-login", response_model=TokenResponse)
 def dev_login(db: Session = Depends(get_db)):
-    """Local-development-only: get-or-create a fixed dev user, no password."""
+    """Local-development-only: get-or-create a fixed dev user, no password.
+
+    This endpoint returns a valid access token to anyone who calls it. On a
+    laptop that is a convenience; on a public deployment it is a complete
+    authentication bypass, so it is disabled unless ENABLE_DEV_LOGIN is
+    explicitly "true". A 404 rather than a 403 keeps it from advertising that
+    the route exists at all.
+    """
+    if not settings.enable_dev_login:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+
     user = db.query(User).filter(User.email == "dev@catprep.local").first()
     if user is None:
         user = User(

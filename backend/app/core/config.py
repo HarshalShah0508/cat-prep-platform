@@ -38,22 +38,23 @@ class Settings:
             raise ValueError("SECRET_KEY environment variable is required.")
         self.secret_key: str = secret_key
 
-        brevo_api_key = os.environ.get("BREVO_API_KEY")
-        if not brevo_api_key:
-            raise ValueError("BREVO_API_KEY environment variable is required.")
-        self.brevo_api_key: str = brevo_api_key
-
-        brevo_sender_email = os.environ.get("BREVO_SENDER_EMAIL")
-        if not brevo_sender_email:
-            raise ValueError("BREVO_SENDER_EMAIL environment variable is required.")
-        self.brevo_sender_email: str = brevo_sender_email
-
+        # Optional integrations. These used to be required at import time,
+        # which meant the whole service refused to boot without a Brevo
+        # account and a Google OAuth client — even for a deployment that only
+        # needs password login and mock tests. They are now checked at the
+        # point of use, so a partial deployment runs and the two features that
+        # depend on them fail with a clear message instead.
+        self.brevo_api_key: str = os.environ.get("BREVO_API_KEY", "")
+        self.brevo_sender_email: str = os.environ.get("BREVO_SENDER_EMAIL", "")
         self.brevo_sender_name: str = os.environ.get("BREVO_SENDER_NAME", "CAT Prep Platform")
+        self.google_client_id: str = os.environ.get("GOOGLE_CLIENT_ID", "")
 
-        google_client_id = os.environ.get("GOOGLE_CLIENT_ID")
-        if not google_client_id:
-            raise ValueError("GOOGLE_CLIENT_ID environment variable is required.")
-        self.google_client_id: str = google_client_id
+        # /auth/dev-login mints a token for a fixed user with no password.
+        # That is fine on a laptop and an authentication bypass anywhere else,
+        # so it is off unless explicitly switched on.
+        self.enable_dev_login: bool = (
+            os.environ.get("ENABLE_DEV_LOGIN", "false").strip().lower() == "true"
+        )
 
         self.jwt_algorithm: str = os.environ.get("JWT_ALGORITHM", "HS256")
         self.jwt_expire_minutes: int = int(os.environ.get("JWT_EXPIRE_MINUTES", "1440"))
@@ -65,6 +66,14 @@ class Settings:
         self.langfuse_host: str = os.environ.get("LANGFUSE_HOST", "https://cloud.langfuse.com")
         self.rate_limit_default: str = os.environ.get("RATE_LIMIT_DEFAULT", "60/minute")
         self.rate_limit_storage_uri: str = os.environ.get("RATE_LIMIT_STORAGE_URI", "memory://")
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.brevo_api_key and self.brevo_sender_email)
+
+    @property
+    def google_sign_in_configured(self) -> bool:
+        return bool(self.google_client_id)
 
 
 settings = Settings()
